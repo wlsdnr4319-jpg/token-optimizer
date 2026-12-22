@@ -51,12 +51,17 @@ def diagnose_session(path, found):
                 seen_files.add(f)
 
 
-if __name__ == "__main__":
-    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".claude" / "projects"
+def diagnose_all(root):
     found = defaultdict(list)
     sessions = sorted(root.glob("*/*.jsonl"))
     for path in sessions:
         diagnose_session(path, found)
+    return sessions, found
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".claude" / "projects"
+    sessions, found = diagnose_all(root)
 
     print(f"세션 {len(sessions)}개 진단\n")
     print(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}")
