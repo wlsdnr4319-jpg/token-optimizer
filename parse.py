@@ -16,11 +16,13 @@ def parse_transcript(path):
 
             msg = event["message"]
             msg_id = msg["id"]
-            tools = [c["name"] for c in msg.get("content", []) if c.get("type") == "tool_use"]
+            calls = [(c["name"], c.get("input", {})) for c in msg.get("content", []) if c.get("type") == "tool_use"]
+            tools = [name for name, _ in calls]
 
             if msg_id in responses:
                 # 같은 응답의 다른 블록: 도구 목록만 이어 붙이고 usage는 다시 세지 않는다
                 responses[msg_id]["tools"].extend(tools)
+                responses[msg_id]["calls"].extend(calls)   # 추가
                 continue
 
             usage = msg.get("usage", {})
@@ -35,6 +37,7 @@ def parse_transcript(path):
                 "cache_read": usage.get("cache_read_input_tokens", 0),
                 "output": usage.get("output_tokens", 0),
                 "tools": tools,
+                "calls": calls,                
             }
 
     return list(responses.values())
