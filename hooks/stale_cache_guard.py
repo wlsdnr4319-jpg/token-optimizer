@@ -22,6 +22,8 @@ def last_response(path, tail_bytes=2_000_000):
             event = json.loads(line)
         except json.JSONDecodeError:
             continue  # 잘린 첫 줄
+        if event.get("subtype") == "compact_boundary":
+            return None  # 마지막 응답 뒤에 압축됨: 맥락이 이미 줄어 막을 필요 없음
         if event.get("type") == "assistant" and not event.get("isSidechain"):
             return event
     return None
