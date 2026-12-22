@@ -1,6 +1,9 @@
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from pricing import cost_breakdown
 
 def parse_transcript(path):
     responses = {}  # message.id -> 응답 기록
@@ -28,6 +31,7 @@ def parse_transcript(path):
                 "is_sidechain": event.get("isSidechain", False),
                 "input": usage.get("input_tokens", 0),
                 "cache_write": usage.get("cache_creation_input_tokens", 0),
+                "cache_write_1h": usage.get("cache_creation", {}).get("ephemeral_1h_input_tokens", 0),                
                 "cache_read": usage.get("cache_read_input_tokens", 0),
                 "output": usage.get("output_tokens", 0),
                 "tools": tools,
@@ -36,32 +40,51 @@ def parse_transcript(path):
     return list(responses.values())
 
 
-def naive_total(path):
-    total = 0
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            event = json.loads(line)
-            if event.get("type") == "assistant":
-                u = event["message"].get("usage", {})
-                total += u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) \
-                       + u.get("cache_read_input_tokens", 0) + u.get("output_tokens", 0)
-    return total
+def parse_session(path):
+    path = Path(path)
+    rs = parse_transcript(path)
+    for r in rs:
+        r["source"] = "main"
 
+    sub_dir = path.with_suffix("") / "subagents"
+    for f in sorted(sub_dir.glob("agent-*.jsonl")):
+        meta = f.with_suffix(".meta.json")
+        agent_type = "subagent"
+        if meta.exists():
+            agent_type = json.loads(meta.read_text(encoding="utf-8")).get("agentType", "subagent")
+        for r in parse_transcript(f):
+            r["source"] = agent_type
+            rs.append(r)
+    return rs
 
 
 if __name__ == "__main__":
-    path = sys.argv[1]
-    rs = parse_transcript(path)
+    rs = parse_session(sys.argv[1])
 
     keys = ["input", "cache_write", "cache_read", "output"]
-    sums = {k: sum(r[k] for r in rs) for k in keys}
-    tool_counts = Counter(t for r in rs for t in r["tools"])
+    by_source = defaultdict(lambda: {"n": 0, "tokens": 0, "usd": 0.0})
+    usd_by_type = dict.fromkeys(keys, 0.0)
+    unknown = Counter()
 
-    print(f"응답 수: {len(rs)}")
+    for r in rs:
+        s = by_source[r["source"]]
+        s["n"] += 1
+        s["tokens"] += sum(r[k] for k in keys)
+        c = cost_breakdown(r)
+        if c is None:
+            unknown[r["model"]] += 1
+            continue
+        s["usd"] += sum(c.values())
+        for k in keys:
+            usd_by_type[k] += c[k]
+
+    total_usd = sum(usd_by_type.values())
+    print(f"총 비용(API 환산): ${total_usd:,.2f}")
+    print("토큰 종류별 비용:")
     for k in keys:
-        print(f"  {k:12} {sums[k]:>12,}")
-    print(f"  {'합계':12} {sum(sums.values()):>12,}")
-    print(f"  {'중복 포함':10} {naive_total(path):>12,}  (비교용)")
-    print("도구 호출:")
-    for name, n in tool_counts.most_common():
-        print(f"  {name:20} {n}")
+        print(f"  {k:12} ${usd_by_type[k]:>9,.2f}  ({usd_by_type[k] / total_usd:5.1%})")
+    print("출처별:")
+    for name, s in sorted(by_source.items(), key=lambda x: -x[1]["usd"]):
+        print(f"  {name:20} 응답 {s['n']:>4}  토큰 {s['tokens']:>13,}  ${s['usd']:>8,.2f}")
+    if unknown:
+        print("가격표에 없는 모델(비용 제외):", dict(unknown))
