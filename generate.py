@@ -22,7 +22,7 @@ FIXES = {
         'settings.json 에 "bashOutputMaxChars": 10000 (기본 30000자, 넘는 출력은 파일로 빠지고 미리보기만 맥락에 남음)'),
     "맥락 1만+ 증가: Read": (
         None,
-        "CLAUDE.md 규칙: PDF·큰 문서는 pages 나 offset·limit 으로 필요한 부분만 읽기"),
+        "CLAUDE.md 규칙: 상태 확인처럼 일부만 필요하면 Grep 으로 찾아 그 부분만 읽고, 문서 전체를 근거로 만들거나 고치는 작업은 전체를 읽기"),
 }
 
 
