@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from lang import tr  # noqa: E402
 from pricing import PRICES  # noqa: E402
 
 GAP_MIN = 60            # 1시간 캐시가 만료되는 시간
@@ -101,10 +102,15 @@ def main():
     usd = context * p["cw_1h"] / 1e6
     print(json.dumps({
         "decision": "block",
-        "reason": (f"마지막 응답 후 {gap_min / 60:.1f}시간이 지나 캐시가 만료됐을 가능성이 큽니다. "
+        "reason": tr(
+                   f"마지막 응답 후 {gap_min / 60:.1f}시간이 지나 캐시가 만료됐을 가능성이 큽니다. "
                    f"이어서 보내면 맥락 {context:,} 토큰을 다시 저장해 약 ${usd:.2f}가 듭니다. "
                    "/clear 를 입력하면 맥락을 비우고 이 메시지와 직전 대화를 새 세션에 넘겨줍니다. "
-                   "맥락이 전부 필요하면 같은 메시지를 다시 보내세요."),
+                   "맥락이 전부 필요하면 같은 메시지를 다시 보내세요.",
+                   f"It has been {gap_min / 60:.1f} hours since the last response, so the cache has probably expired. "
+                   f"Continuing rewrites {context:,} tokens of context, about ${usd:.2f}. "
+                   "Type /clear to empty the context and hand this message and the last exchange to a new session. "
+                   "If you need the full context, send the same message again."),
     }))  # 기본 ensure_ascii=True: 한글을 \uXXXX 로 내보내 인코딩 문제 없음
 
 

@@ -4,6 +4,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from lang import tr
 from pricing import cost_breakdown
 
 CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -91,12 +92,12 @@ if __name__ == "__main__":
             usd_by_type[k] += c[k]
 
     total_usd = sum(usd_by_type.values())
-    print(f"총 비용(API 환산): ${total_usd:,.2f}")
-    print("토큰 종류별 비용:")
+    print(tr("총 비용(API 환산)", "Total cost (API prices)") + f": ${total_usd:,.2f}")
+    print(tr("토큰 종류별 비용:", "Cost by token type:"))
     for k in keys:
         print(f"  {k:12} ${usd_by_type[k]:>9,.2f}  ({usd_by_type[k] / total_usd:5.1%})")
-    print("출처별:")
+    print(tr("출처별:", "By source:"))
     for name, s in sorted(by_source.items(), key=lambda x: -x[1]["usd"]):
-        print(f"  {name:20} 응답 {s['n']:>4}  토큰 {s['tokens']:>13,}  ${s['usd']:>8,.2f}")
+        print(f"  {name:20} {tr('응답', 'responses')} {s['n']:>4}  {tr('토큰', 'tokens')} {s['tokens']:>13,}  ${s['usd']:>8,.2f}")
     if unknown:
-        print("가격표에 없는 모델(비용 제외):", dict(unknown))
+        print(tr("가격표에 없는 모델(비용 제외):", "Models without a price (cost excluded):"), dict(unknown))

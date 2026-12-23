@@ -2,7 +2,7 @@
 
 Claude Code 대화 기록에서 토큰이 새는 곳을 찾고, 가장 큰 낭비를 줄여 주는 플러그인입니다.
 
-> English: A Claude Code plugin that finds token waste in your local transcripts, and hands your work over to a fresh context after a long break. Messages and reports are currently in Korean only.
+[English](README.en.md)
 
 ## 왜 필요한가
 
@@ -45,6 +45,16 @@ Claude Code에서 입력합니다.
 ```
 python compare.py 2026-12-22T14:00
 ```
+
+## 언어
+
+시스템 언어가 한국어면 한국어로, 아니면 영어로 나옵니다. 직접 고르려면 `~/.claude/settings.json`에 넣습니다.
+
+```json
+{ "env": { "TOKEN_OPTIMIZER_LANG": "ko" } }
+```
+
+값은 `ko` 또는 `en`입니다.
 
 ## 개인정보
 

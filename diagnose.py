@@ -5,6 +5,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from lang import tr
 from parse import CLAUDE_DIR, parse_session
 from pricing import PRICES
 from timeline import build_timeline
@@ -41,7 +42,7 @@ def diagnose_session(path, found, used, since="", until="9999"):
             used[f"가격 없음: {r['model']}"] += 1
         # A. 캐시 만료 후 재시작
         if r["gap_min"] >= 60 and r["cache_write"] > 20_000:
-            found["캐시 만료 후 재시작"].append((path.name, r["cw_usd"]))    
+            found[tr("캐시 만료 후 재시작", "Restart after cache expiry")].append((path.name, r["cw_usd"]))
         # 도구별 호출 수 (확장 사용 여부 판단용). Skill·Agent 는 어떤 것을 불렀는지도 센다
         for name, inp in r["calls"]:
             used[name] += 1
@@ -57,14 +58,14 @@ def diagnose_session(path, found, used, since="", until="9999"):
 
         # B. 한 번에 맥락이 크게 늘어남 (도구별로 나눔)
         if added >= BIG_OUTPUT:
-            found[f"맥락 1만+ 증가: {r['calls'][0][0]}"].append((path.name, cost))
+            found[tr("맥락 1만+ 증가: ", "Context +10k: ") + r["calls"][0][0]].append((path.name, cost))
 
         # C. 같은 파일 다시 읽기
         for name, inp in r["calls"]:
             if name == "Read":
                 f = inp.get("file_path", "").lower()
                 if f in seen_files:
-                    found["같은 파일 다시 읽기 (Read)"].append((path.name, cost / len(r["calls"])))
+                    found[tr("같은 파일 다시 읽기 (Read)", "Same file read again (Read)")].append((path.name, cost / len(r["calls"])))
                 seen_files.add(f)
     # 첫 응답 맥락 = 일을 시작하기 전 고정 비용 (시스템 프롬프트·도구·MCP·스킬 목록·CLAUDE.md + 첫 메시지)
     return (tl[0]["timestamp"], tl[0]["context"], path.parent.name) if tl and since <= tl[0]["timestamp"] < until else None       
@@ -103,10 +104,11 @@ if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else CLAUDE_DIR / "projects"
     sessions, found, starts, used = diagnose_all(root)
     if not starts:
-        sys.exit(f"분석할 대화 기록이 없음: {root}")
+        sys.exit(tr("분석할 대화 기록이 없음", "No transcripts to analyze") + f": {root}")
 
-    print(f"세션 {len(sessions)}개 진단\n")
-    print(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}")
+    print(tr(f"세션 {len(sessions)}개 진단\n", f"Diagnosed {len(sessions)} sessions\n"))
+    print(tr(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}",
+             f"{'Waste pattern':28} {'count':>5} {'sess':>4} {'est. cost':>10}"))
     for name, items in sorted(found.items(), key=lambda x: -sum(c for _, c in x[1]))[:10]:
         usd = sum(c for _, c in items)
         n_sessions = len({s for s, _ in items})
@@ -114,14 +116,20 @@ if __name__ == "__main__":
 
     for key, n in used.items():
         if key.startswith("가격 없음"):
-            print(f"※ {key} 응답 {n}개는 $0 으로 계산됨 → pricing.py 에 추가")
+            model = key.split(": ", 1)[1]
+            print(tr(f"※ {key} 응답 {n}개는 $0 으로 계산됨 → pricing.py 에 추가",
+                     f"※ No price for {model}: {n} responses counted as $0 → add it to pricing.py"))
 
     contexts = sorted(c for _, c, _ in starts)
-    print(f"\n세션 첫 응답 맥락 (고정 비용): 중앙값 {statistics.median(contexts):,.0f}  최소 {contexts[0]:,}  최대 {contexts[-1]:,}")
+    median = statistics.median(contexts)
+    print(tr(f"\n세션 첫 응답 맥락 (고정 비용): 중앙값 {median:,.0f}  최소 {contexts[0]:,}  최대 {contexts[-1]:,}",
+             f"\nFirst-turn context (fixed cost): median {median:,.0f}  min {contexts[0]:,}  max {contexts[-1]:,}"))
     for ts, ctx, folder in sorted(starts)[-10:]:
         print(f"  {ts[:16]}  {ctx:>7,}  {folder}")
 
     blocks = [b for path in sessions for b in find_blocks(path)]
     closed = [usd for usd, resent in blocks if not resent]
-    print(f"\nhook 차단 {len(blocks)}회: 다시 보냄 {len(blocks) - len(closed)}회, "
-          f"닫음 {len(closed)}회 (피한 재저장 비용 약 ${sum(closed):.2f}, 새 세션 비용 빼기 전)")
+    print(tr(f"\nhook 차단 {len(blocks)}회: 다시 보냄 {len(blocks) - len(closed)}회, "
+             f"닫음 {len(closed)}회 (피한 재저장 비용 약 ${sum(closed):.2f}, 새 세션 비용 빼기 전)",
+             f"\nHook blocks: {len(blocks)} ({len(blocks) - len(closed)} resent, {len(closed)} left the session; "
+             f"avoided about ${sum(closed):.2f} of cache rewrites, before new-session cost)"))
