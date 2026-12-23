@@ -36,7 +36,7 @@ If the last response was over an hour ago and the context is 50,000 tokens or mo
 /token-optimizer:report
 ```
 
-Finds restarts after cache expiry, tools that added a lot of context, repeated reads of the same file, and unused MCP servers and plugins, then suggests fixes. It never changes your settings on its own.
+Shows total cost and cost by context size, restarts after cache expiry, tools that added a lot of context, repeated reads of the same file, and unused MCP servers and plugins, then suggests fixes. It also works out an auto-compact window (`autoCompactWindow`) that suits your own history. It never changes your settings on its own.
 
 ### 3. Before and after comparison
 
@@ -71,6 +71,7 @@ Output is Korean when your system language is Korean, and English otherwise. To 
 
 ```
 python hooks/try_guard.py
+python context.py
 ```
 
 ## License

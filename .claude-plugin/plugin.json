@@ -1,6 +1,6 @@
 {
   "name": "token-optimizer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Finds token waste in your Claude Code transcripts and hands work over to a fresh context after a long break (Claude Code 토큰 낭비 진단과 /clear 뒤 이어받기)",
   "author": {
     "name": "wlsdnr4319-jpg"

@@ -5,6 +5,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from context import cost_by_band
 from lang import tr
 from parse import CLAUDE_DIR, parse_session
 from pricing import PRICES
@@ -28,8 +29,7 @@ def lifetime_usd(tl, i, added):
     return added * (p["cw_1h"] + p["cache_read"] * max(later - 1, 0)) / 1e6
 
 
-def diagnose_session(path, found, used, since="", until="9999"):
-    tl = build_timeline(parse_session(path))
+def diagnose_session(path, tl, found, used, since="", until="9999"):
     seen_files = set()
     for i, r in enumerate(tl):
         if not since <= r["timestamp"] < until:
@@ -92,33 +92,45 @@ def diagnose_all(root, since="", until="9999"):
     found = defaultdict(list)
     used = Counter()   # 도구 이름 → 호출 수
     starts = []   # 세션별 (첫 응답 시각, 첫 응답 맥락, 폴더)
+    timelines = []   # 세션별 응답 목록 (기간과 상관없이 전체)
     sessions = sorted(root.glob("*/*.jsonl"))
     for path in sessions:
-        start = diagnose_session(path, found, used, since, until)
+        tl = build_timeline(parse_session(path))
+        timelines.append(tl)
+        start = diagnose_session(path, tl, found, used, since, until)
         if start:
             starts.append(start)
-    return sessions, found, starts, used
+    return sessions, found, starts, used, timelines
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else CLAUDE_DIR / "projects"
-    sessions, found, starts, used = diagnose_all(root)
+    sessions, found, starts, used, timelines = diagnose_all(root)
     if not starts:
         sys.exit(tr("분석할 대화 기록이 없음", "No transcripts to analyze") + f": {root}")
 
-    print(tr(f"세션 {len(sessions)}개 진단\n", f"Diagnosed {len(sessions)} sessions\n"))
-    print(tr(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}",
-             f"{'Waste pattern':28} {'count':>5} {'sess':>4} {'est. cost':>10}"))
+    bands = cost_by_band(timelines)
+    total = sum(usd for _, usd in bands.values()) or 1   # 전부 가격 없는 모델이면 0 으로 나누지 않게
+    print(tr(f"세션 {len(sessions)}개 진단, 메인 대화 총비용 약 ${total:,.2f} (API 가격 환산)\n",
+             f"Diagnosed {len(sessions)} sessions, main conversations cost about ${total:,.2f} at API prices\n"))
+    print(tr(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10} {'전체 대비':>6}",
+             f"{'Waste pattern':28} {'count':>5} {'sess':>4} {'est. cost':>10} {'share':>6}"))
     for name, items in sorted(found.items(), key=lambda x: -sum(c for _, c in x[1]))[:10]:
         usd = sum(c for _, c in items)
         n_sessions = len({s for s, _ in items})
-        print(f"{name:28} {len(items):>5} {n_sessions:>4} ${usd:>9,.2f}")
+        print(f"{name:28} {len(items):>5} {n_sessions:>4} ${usd:>9,.2f} {usd / total:>6.1%}")
 
     for key, n in used.items():
         if key.startswith("가격 없음"):
             model = key.split(": ", 1)[1]
             print(tr(f"※ {key} 응답 {n}개는 $0 으로 계산됨 → pricing.py 에 추가",
                      f"※ No price for {model}: {n} responses counted as $0 → add it to pricing.py"))
+
+    print(tr("\n맥락 크기별 비용", "\nCost by context size"))
+    for k, (n, usd) in sorted(bands.items()):
+        size = f"{k * 100}k+" if k == 3 else f"{k * 100}-{k * 100 + 100}k"
+        print(tr(f"  {size:>9}  요청 {n:>6,}  ${usd:>8,.2f} {usd / total:>6.1%}  요청당 ${usd / n:.3f}",
+                 f"  {size:>9}  requests {n:>6,}  ${usd:>8,.2f} {usd / total:>6.1%}  ${usd / n:.3f} per request"))
 
     contexts = sorted(c for _, c, _ in starts)
     median = statistics.median(contexts)

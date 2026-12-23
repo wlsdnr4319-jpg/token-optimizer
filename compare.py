@@ -17,8 +17,8 @@ if __name__ == "__main__":
     # 기록의 시각은 UTC 라서 입력한 현지 시각을 UTC 로 바꿔 비교한다
     cut = datetime.fromisoformat(sys.argv[1]).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     root = CLAUDE_DIR / "projects"
-    _, found_b, starts_b, used_b = diagnose_all(root, until=cut)
-    _, found_a, starts_a, used_a = diagnose_all(root, since=cut)
+    _, found_b, starts_b, used_b, _ = diagnose_all(root, until=cut)
+    _, found_a, starts_a, used_a, _ = diagnose_all(root, since=cut)
     n_b, n_a = used_b["응답"], used_a["응답"]
     if not n_b or not n_a:
         sys.exit(tr(f"비교할 응답이 없음: 전 {n_b}개, 후 {n_a}개", f"Nothing to compare: {n_b} responses before, {n_a} after"))

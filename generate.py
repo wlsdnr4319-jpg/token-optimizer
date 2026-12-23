@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 
+from context import recommend_window
 from diagnose import diagnose_all
 from lang import tr
 from parse import CLAUDE_DIR
@@ -44,6 +45,12 @@ def extension_usage(settings, used):
         rows.append((tr("플러그인", "plugin") + f" {p}", n, state, f'settings.json enabledPlugins "{key}": false'))
     return rows
 
+def compact_windows(settings):
+    """설정된 autoCompactWindow 값들. 모델별 값이 전체 값보다 우선이라 둘 다 본다."""
+    per_model = [m.get("autoCompactWindow") for m in settings.get("modelSettings", {}).values()]
+    return [settings.get("autoCompactWindow")] + [w for w in per_model if w is not None]
+
+
 # 패턴 이름 → (적용 여부 확인 함수, 고치는 방법)
 FIXES = {
     tr("캐시 만료 후 재시작", "Restart after cache expiry"): (
@@ -64,7 +71,7 @@ FIXES = {
 
 if __name__ == "__main__":
     settings = load_settings()
-    sessions, found, _, used = diagnose_all(CLAUDE_DIR / "projects")
+    sessions, found, _, used, timelines = diagnose_all(CLAUDE_DIR / "projects")
     if not used["응답"]:
         sys.exit(tr("분석할 대화 기록이 없음", "No transcripts to analyze") + f": {CLAUDE_DIR / 'projects'}")
     print(tr(f"세션 {len(sessions)}개 기준 추천 (${MIN_USD:.0f} 이상 패턴만)\n",
@@ -79,6 +86,17 @@ if __name__ == "__main__":
         check, how = FIXES[name]
         state = tr("적용됨", "applied") if check(settings) else tr("미적용", "not applied")
         print(f"- [{state}] {name}  ${usd:.2f}\n    → {how}")
+    window, usd = recommend_window(timelines)
+    if window and usd >= MIN_USD:
+        done = all(isinstance(w, int) and w <= window for w in compact_windows(settings))
+        state = tr("적용됨", "applied") if done else tr("미적용", "not applied")
+        print(tr(f"- [{state}] 큰 맥락을 오래 끌고 감: 일찍 압축했다면 약 ${usd:.2f} 절약 (다른 항목과 겹침)\n"
+                 f'    → settings.json 에 "autoCompactWindow": {window} (modelSettings 에 모델별 값이 있으면 그것도). '
+                 "압축하면 세부 내용이 일부 사라지니 중요한 결정은 문서로 남기기",
+                 f"- [{state}] Large context carried for long: compacting earlier would have saved about ${usd:.2f} (overlaps other items)\n"
+                 f'    → Set "autoCompactWindow": {window} in settings.json (and any per-model value in modelSettings). '
+                 "Compaction drops some detail, so keep important decisions in a document"))
+
     print(tr("\n설정된 확장 (호출 0회면 끄기 후보: 끄면 새 세션의 고정 맥락이 줄어듦. hook 이나 직접 친 슬래시 명령만 쓰는 플러그인은 0회로 보이니 확인 후 끄기)",
              "\nConfigured extensions (0 calls: consider disabling to shrink every new session's fixed context. "
              "Plugins used only through hooks or typed slash commands also show 0, so check first)"))
