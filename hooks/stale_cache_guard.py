@@ -12,6 +12,8 @@ STATE = Path(__file__).resolve().parent / ".warned.json"
 
 
 def last_response(path, tail_bytes=2_000_000):
+    if not Path(path).exists():
+        return None  # 새 세션의 첫 메시지: 기록 파일이 아직 없음 → 막을 이유 없음
     """파일 끝부분만 읽어 마지막 메인 응답을 찾는다 (기록 파일은 수백 MB 가 될 수 있음)."""
     with open(path, "rb") as f:
         f.seek(0, 2)
