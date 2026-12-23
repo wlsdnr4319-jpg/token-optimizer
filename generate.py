@@ -15,6 +15,24 @@ def load_claude_md():
     f = CLAUDE_DIR / "CLAUDE.md"
     return f.read_text(encoding="utf-8") if f.exists() else ""
 
+def extension_usage(settings, used):
+    """설정된 MCP 서버·플러그인별 기록상 호출 수와 상태."""
+    # shortcut: 사용자 범위 MCP 와 플러그인만 봄. 프로젝트 범위(.mcp.json)·claude.ai 커넥터는 로컬 설정에 목록이 없어 제외, 필요해지면 추가
+    # shortcut: 메인 대화의 호출만 셈. subagent 안의 호출과 사용자가 직접 친 슬래시 명령은 0회로 잡힘
+    cj = Path.home() / ".claude.json"
+    conf = json.loads(cj.read_text(encoding="utf-8")) if cj.exists() else {}
+    off = {s for p in conf.get("projects", {}).values() for s in p.get("disabledMcpServers", [])}
+    rows = []
+    for name in conf.get("mcpServers", {}):
+        n = sum(c for k, c in used.items() if k.startswith(f"mcp__{name}__"))
+        state = "사용 중" if n else ("꺼짐(일부 프로젝트)" if name in off else "끄기 후보")
+        rows.append((f"MCP {name}", n, state, "/mcp 에서 Disable (VS Code·CLI 설정이 따로 저장됨)"))
+    for key, on in settings.get("enabledPlugins", {}).items():
+        p = key.split("@")[0]
+        n = sum(c for k, c in used.items() if k.startswith((f"Skill:{p}:", f"Agent:{p}:", f"mcp__plugin_{p}_")))
+        state = "꺼짐" if not on else ("사용 중" if n else "끄기 후보")
+        rows.append((f"플러그인 {p}", n, state, f'settings.json enabledPlugins "{key}": false'))
+    return rows
 
 # 패턴 이름 → (적용 여부 확인 함수 또는 None, 고치는 방법)
 FIXES = {
@@ -32,7 +50,7 @@ FIXES = {
 
 if __name__ == "__main__":
     settings = load_settings()
-    sessions, found, _ = diagnose_all(CLAUDE_DIR / "projects")
+    sessions, found, _, used = diagnose_all(CLAUDE_DIR / "projects")
     print(f"세션 {len(sessions)}개 기준 추천 (${MIN_USD:.0f} 이상 패턴만)\n")
     for name, items in sorted(found.items(), key=lambda x: -sum(c for _, c in x[1])):
         usd = sum(c for _, c in items)
@@ -44,3 +62,6 @@ if __name__ == "__main__":
         check, how = FIXES[name]
         state = "확인 필요" if check is None else ("적용됨" if check(settings) else "미적용")
         print(f"- [{state}] {name}  ${usd:.2f}\n    → {how}")
+    print("\n설정된 확장 (호출 0회면 끄기 후보: 새 세션 고정 맥락이 줄어듦, 실측 figma -4,250·pr-review-toolkit -2,174 토큰)")
+    for label, n, state, how in extension_usage(settings, used):
+        print(f"- [{state}] {label}  {n}회" + (f"\n    → {how}" if state == "끄기 후보" else ""))

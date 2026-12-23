@@ -2,7 +2,7 @@ import json
 import re
 import statistics
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from parse import parse_session
@@ -27,13 +27,16 @@ def lifetime_usd(tl, i, added):
     return added * (p["cw_1h"] + p["cache_read"] * max(later - 1, 0)) / 1e6
 
 
-def diagnose_session(path, found):
+def diagnose_session(path, found, used):
     tl = build_timeline(parse_session(path))
     seen_files = set()
     for i, r in enumerate(tl):
         # A. 캐시 만료 후 재시작
-        if r["gap_min"] >= 60 and r["cache_write"] > 20_000:
-            found["캐시 만료 후 재시작"].append((path.name, r["cw_usd"]))
+        # 도구별 호출 수 (확장 사용 여부 판단용). Skill·Agent 는 어떤 것을 불렀는지도 센다
+        for name, inp in r["calls"]:
+            used[name] += 1
+            if name in ("Skill", "Agent"):
+                used[f"{name}:{inp.get('skill') or inp.get('subagent_type')}"] += 1
 
         if i + 1 >= len(tl) or not r["calls"]:
             continue
@@ -73,18 +76,19 @@ def find_blocks(path):
 
 def diagnose_all(root):
     found = defaultdict(list)
+    used = Counter()   # 도구 이름 → 호출 수
     starts = []   # 세션별 (첫 응답 시각, 첫 응답 맥락, 폴더)
     sessions = sorted(root.glob("*/*.jsonl"))
     for path in sessions:
-        start = diagnose_session(path, found)
+        start = diagnose_session(path, found, used)
         if start:
             starts.append(start)
-    return sessions, found, starts
+    return sessions, found, starts, used
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".claude" / "projects"
-    sessions, found, starts = diagnose_all(root)
+    sessions, found, starts, _ = diagnose_all(root)
 
     print(f"세션 {len(sessions)}개 진단\n")
     print(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}")
@@ -97,7 +101,7 @@ if __name__ == "__main__":
     print(f"\n세션 첫 응답 맥락 (고정 비용): 중앙값 {statistics.median(contexts):,.0f}  최소 {contexts[0]:,}  최대 {contexts[-1]:,}")
     for ts, ctx, folder in sorted(starts)[-10:]:
         print(f"  {ts[:16]}  {ctx:>7,}  {folder}")
-        
+
     blocks = [b for path in sessions for b in find_blocks(path)]
     closed = [usd for usd, resent in blocks if not resent]
     print(f"\nhook 차단 {len(blocks)}회: 다시 보냄 {len(blocks) - len(closed)}회, "
