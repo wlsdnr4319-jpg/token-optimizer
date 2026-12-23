@@ -27,10 +27,16 @@ def lifetime_usd(tl, i, added):
     return added * (p["cw_1h"] + p["cache_read"] * max(later - 1, 0)) / 1e6
 
 
-def diagnose_session(path, found, used):
+def diagnose_session(path, found, used, since="", until="9999"):
     tl = build_timeline(parse_session(path))
     seen_files = set()
     for i, r in enumerate(tl):
+        if not since <= r["timestamp"] < until:
+            for name, inp in r["calls"]:
+                if name == "Read":
+                    seen_files.add(inp.get("file_path", "").lower())
+            continue
+        used["응답"] += 1   # 전후 비교할 때 나누는 기준
         # A. 캐시 만료 후 재시작
         if r["gap_min"] >= 60 and r["cache_write"] > 20_000:
             found["캐시 만료 후 재시작"].append((path.name, r["cw_usd"]))    
@@ -59,7 +65,7 @@ def diagnose_session(path, found, used):
                     found["같은 파일 다시 읽기 (Read)"].append((path.name, cost / len(r["calls"])))
                 seen_files.add(f)
     # 첫 응답 맥락 = 일을 시작하기 전 고정 비용 (시스템 프롬프트·도구·MCP·스킬 목록·CLAUDE.md + 첫 메시지)
-    return (tl[0]["timestamp"], tl[0]["context"], path.parent.name) if tl else None        
+    return (tl[0]["timestamp"], tl[0]["context"], path.parent.name) if tl and since <= tl[0]["timestamp"] < until else None       
 
 def find_blocks(path):
     """hook 차단마다 [안내된 재저장 비용, 차단 뒤 Claude 가 응답했는지(= 다시 보냄)]."""
@@ -76,10 +82,10 @@ def find_blocks(path):
                 blocks[-1][1] = True
     return blocks
 
-def diagnose_all(root):
+def diagnose_all(root, since="", until="9999"):
     found = defaultdict(list)
     used = Counter()   # 도구 이름 → 호출 수
-    starts = []   # 세션별 (첫 응답 시각, 첫 응답 맥락, 폴더)
+    start = diagnose_session(path, found, used, since, until)
     sessions = sorted(root.glob("*/*.jsonl"))
     for path in sessions:
         start = diagnose_session(path, found, used)
