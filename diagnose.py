@@ -37,6 +37,8 @@ def diagnose_session(path, found, used, since="", until="9999"):
                     seen_files.add(inp.get("file_path", "").lower())
             continue
         used["응답"] += 1   # 전후 비교할 때 나누는 기준
+        if r["model"] not in PRICES and r["context"]:   # 맥락 0 은 실제 호출이 아닌 <synthetic>
+            used[f"가격 없음: {r['model']}"] += 1
         # A. 캐시 만료 후 재시작
         if r["gap_min"] >= 60 and r["cache_write"] > 20_000:
             found["캐시 만료 후 재시작"].append((path.name, r["cw_usd"]))    
@@ -96,7 +98,7 @@ def diagnose_all(root, since="", until="9999"):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".claude" / "projects"
-    sessions, found, starts, _ = diagnose_all(root)
+    sessions, found, starts, used = diagnose_all(root)
 
     print(f"세션 {len(sessions)}개 진단\n")
     print(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}")
@@ -104,6 +106,10 @@ if __name__ == "__main__":
         usd = sum(c for _, c in items)
         n_sessions = len({s for s, _ in items})
         print(f"{name:28} {len(items):>5} {n_sessions:>4} ${usd:>9,.2f}")
+
+    for key, n in used.items():
+        if key.startswith("가격 없음"):
+            print(f"※ {key} 응답 {n}개는 $0 으로 계산됨 → pricing.py 에 추가")
 
     contexts = sorted(c for _, c, _ in starts)
     print(f"\n세션 첫 응답 맥락 (고정 비용): 중앙값 {statistics.median(contexts):,.0f}  최소 {contexts[0]:,}  최대 {contexts[-1]:,}")

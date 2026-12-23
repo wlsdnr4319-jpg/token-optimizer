@@ -6,6 +6,7 @@ PRICES = {
     "claude-sonnet-5-5": {"input": 2.00, "cw_5m": 2.50,  "cw_1h": 4.00,  "cache_read": 0.10, "output": 10.00},
     "claude-sonnet-5-6": {"input": 2.00, "cw_5m": 2.50,  "cw_1h": 4.00,  "cache_read": 0.10, "output": 10.00},
     "claude-haiku-5-5":  {"input": 0.10, "cw_5m": 0.125, "cw_1h": 0.20,  "cache_read": 0.01, "output": 0.50},
+    "claude-opus-4-8":   {"input": 5.00, "cw_5m": 6.25,  "cw_1h": 10.00, "cache_read": 0.50, "output": 25.00},
     "claude-opus-5-6":   {"input": 4.00, "cw_5m": 5.00,  "cw_1h": 8.00,  "cache_read": 0.20, "output": 20.00},
 }
 # Haiku 5.5 는 프롬프트(입력+캐시 쓰기+캐시 읽기)가 10만 토큰을 넘으면 비싼 가격
