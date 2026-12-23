@@ -26,6 +26,11 @@ def project_key(transcript_path):
     return Path(transcript_path).parent.name.lower()
 
 
+def wrap_key(key):
+    """wrap 스킬 메모는 막힌 메시지와 따로 둔다: 한쪽을 저장하거나 버려도 다른 쪽이 남는다."""
+    return key + ":wrap"
+
+
 def tail_events(path, tail_bytes=2_000_000):
     """파일 끝부분만 읽어 최근 이벤트부터 돌려준다 (기록 파일은 수백 MB 가 될 수 있음)."""
     if not Path(path).exists():
