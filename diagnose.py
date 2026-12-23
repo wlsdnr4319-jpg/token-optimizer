@@ -32,6 +32,8 @@ def diagnose_session(path, found, used):
     seen_files = set()
     for i, r in enumerate(tl):
         # A. 캐시 만료 후 재시작
+        if r["gap_min"] >= 60 and r["cache_write"] > 20_000:
+            found["캐시 만료 후 재시작"].append((path.name, r["cw_usd"]))    
         # 도구별 호출 수 (확장 사용 여부 판단용). Skill·Agent 는 어떤 것을 불렀는지도 센다
         for name, inp in r["calls"]:
             used[name] += 1
