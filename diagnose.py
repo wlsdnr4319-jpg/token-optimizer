@@ -1,3 +1,6 @@
+import json
+import re
+import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -7,6 +10,7 @@ from pricing import PRICES
 from timeline import build_timeline
 
 BIG_OUTPUT = 10_000   # 도구 호출 한 번 뒤 맥락이 이만큼 넘게 늘면 표시
+BLOCK_MARK = "UserPromptSubmit operation blocked by hook"   # 차단 시 기록에 남는 문구
 
 
 def lifetime_usd(tl, i, added):
@@ -49,19 +53,38 @@ def diagnose_session(path, found):
                 if f in seen_files:
                     found["같은 파일 다시 읽기 (Read)"].append((path.name, cost / len(r["calls"])))
                 seen_files.add(f)
+    # 첫 응답 맥락 = 일을 시작하기 전 고정 비용 (시스템 프롬프트·도구·MCP·스킬 목록·CLAUDE.md + 첫 메시지)
+    return (tl[0]["timestamp"], tl[0]["context"], path.parent.name) if tl else None        
 
+def find_blocks(path):
+    """hook 차단마다 [안내된 재저장 비용, 차단 뒤 Claude 가 응답했는지(= 다시 보냄)]."""
+    blocks = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip() or (not blocks and BLOCK_MARK not in line):
+                continue   # 첫 차단 전 줄은 파싱하지 않음 (속도)
+            r = json.loads(line)
+            if r.get("type") == "system" and str(r.get("content", "")).startswith(BLOCK_MARK):
+                m = re.search(r"\$([\d.]+)", r["content"])
+                blocks.append([float(m.group(1)) if m else 0.0, False])
+            elif r.get("type") == "assistant":
+                blocks[-1][1] = True
+    return blocks
 
 def diagnose_all(root):
     found = defaultdict(list)
+    starts = []   # 세션별 (첫 응답 시각, 첫 응답 맥락, 폴더)
     sessions = sorted(root.glob("*/*.jsonl"))
     for path in sessions:
-        diagnose_session(path, found)
-    return sessions, found
+        start = diagnose_session(path, found)
+        if start:
+            starts.append(start)
+    return sessions, found, starts
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".claude" / "projects"
-    sessions, found = diagnose_all(root)
+    sessions, found, starts = diagnose_all(root)
 
     print(f"세션 {len(sessions)}개 진단\n")
     print(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}")
@@ -69,3 +92,13 @@ if __name__ == "__main__":
         usd = sum(c for _, c in items)
         n_sessions = len({s for s, _ in items})
         print(f"{name:28} {len(items):>5} {n_sessions:>4} ${usd:>9,.2f}")
+
+    contexts = sorted(c for _, c, _ in starts)
+    print(f"\n세션 첫 응답 맥락 (고정 비용): 중앙값 {statistics.median(contexts):,.0f}  최소 {contexts[0]:,}  최대 {contexts[-1]:,}")
+    for ts, ctx, folder in sorted(starts)[-10:]:
+        print(f"  {ts[:16]}  {ctx:>7,}  {folder}")
+        
+    blocks = [b for path in sessions for b in find_blocks(path)]
+    closed = [usd for usd, resent in blocks if not resent]
+    print(f"\nhook 차단 {len(blocks)}회: 다시 보냄 {len(blocks) - len(closed)}회, "
+          f"닫음 {len(closed)}회 (피한 재저장 비용 약 ${sum(closed):.2f}, 새 세션 비용 빼기 전)")
