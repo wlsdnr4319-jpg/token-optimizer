@@ -85,10 +85,10 @@ def find_blocks(path):
 def diagnose_all(root, since="", until="9999"):
     found = defaultdict(list)
     used = Counter()   # 도구 이름 → 호출 수
-    start = diagnose_session(path, found, used, since, until)
+    starts = []   # 세션별 (첫 응답 시각, 첫 응답 맥락, 폴더)
     sessions = sorted(root.glob("*/*.jsonl"))
     for path in sessions:
-        start = diagnose_session(path, found, used)
+        start = diagnose_session(path, found, used, since, until)
         if start:
             starts.append(start)
     return sessions, found, starts, used
