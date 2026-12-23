@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -9,8 +10,10 @@ from pricing import PRICES  # noqa: E402
 
 GAP_MIN = 60            # 1시간 캐시가 만료되는 시간
 MIN_CONTEXT = 50_000    # 이보다 작은 맥락은 다시 써도 싸서 막지 않는다
-STATE = Path(__file__).resolve().parent / ".warned.json"
-HANDOFF = Path(__file__).resolve().parent / ".handoff.json"   # 프로젝트별로 /clear 뒤에 넘겨줄 내용
+# 플러그인으로 설치하면 업데이트 때 지워지지 않는 데이터 폴더에 저장한다
+DATA = Path(os.environ.get("CLAUDE_PLUGIN_DATA") or Path(__file__).resolve().parent)
+STATE = DATA / ".warned.json"
+HANDOFF = DATA / ".handoff.json"   # 프로젝트별로 /clear 뒤에 넘겨줄 내용
 
 
 def read_state(path):
@@ -84,6 +87,7 @@ def main():
             HANDOFF.write_text(json.dumps(handoff), encoding="utf-8")
         return
     warned[session] = last["timestamp"]
+    DATA.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(warned), encoding="utf-8")
     handoff[key] = {
         "saved_at": datetime.now(timezone.utc).isoformat(),

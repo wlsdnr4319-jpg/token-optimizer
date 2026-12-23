@@ -1,16 +1,25 @@
 import json
+import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from pricing import cost_breakdown
 
+CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")   # 한글이 없는 윈도우 코드페이지에서 출력이 죽지 않게
+
+
 def parse_transcript(path):
     responses = {}  # message.id -> 응답 기록
 
     with open(path, encoding="utf-8") as f:
         for line in f:
-            event = json.loads(line)
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue   # 빈 줄, 쓰는 중인 마지막 줄
             if event.get("type") != "assistant":
                 continue
 

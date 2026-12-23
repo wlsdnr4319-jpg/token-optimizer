@@ -1,0 +1,14 @@
+{
+  "name": "token-optimizer",
+  "description": "Claude Code 대화 기록에서 토큰 낭비를 찾고, 오래 쉰 큰 세션을 /clear 로 비운 뒤 하던 일을 이어받게 해 준다",
+  "owner": {
+    "name": "wlsdnr4319-jpg"
+  },
+  "plugins": [
+    {
+      "name": "token-optimizer",
+      "source": "./",
+      "description": "Claude Code 대화 기록에서 토큰 낭비를 찾고, 오래 쉰 큰 세션을 /clear 로 비운 뒤 하던 일을 이어받게 해 준다"
+    }
+  ]
+}

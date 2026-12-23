@@ -1,9 +1,9 @@
 import statistics
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
 
 from diagnose import diagnose_all
+from parse import CLAUDE_DIR
 
 
 def usd(items):
@@ -11,9 +11,11 @@ def usd(items):
 
 
 if __name__ == "__main__":
-    # 기록의 시각은 UTC 라서 입력한 한국 시각을 UTC 로 바꿔 비교한다
+    if len(sys.argv) != 2:
+        sys.exit("사용법: python compare.py 2026-12-22T14:00")
+    # 기록의 시각은 UTC 라서 입력한 현지 시각을 UTC 로 바꿔 비교한다
     cut = datetime.fromisoformat(sys.argv[1]).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
-    root = Path.home() / ".claude" / "projects"
+    root = CLAUDE_DIR / "projects"
     _, found_b, starts_b, used_b = diagnose_all(root, until=cut)
     _, found_a, starts_a, used_a = diagnose_all(root, since=cut)
     n_b, n_a = used_b["응답"], used_a["응답"]

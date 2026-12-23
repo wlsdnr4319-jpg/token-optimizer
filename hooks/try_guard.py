@@ -1,5 +1,6 @@
 # 하루 전 응답이 있는 가짜 기록으로 차단 → /clear 이어받기, 차단 → 다시 보내기를 시험한다
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,12 +12,12 @@ HOOKS = Path(__file__).resolve().parent
 
 def run(script, **hook_input):
     out = subprocess.run([sys.executable, str(HOOKS / script)], input=json.dumps(hook_input).encode("utf-8"),
-                         capture_output=True, check=True)
+                         capture_output=True, check=True, env={**os.environ, "CLAUDE_PLUGIN_DATA": str(Path(d) / "data")})
     text = out.stdout.decode("utf-8").strip()
     return json.loads(text) if text else None
 
 
-with tempfile.TemporaryDirectory(prefix="try-guard-") as d:   # 폴더 이름이 프로젝트 구분값이라 실제 기록과 안 섞임
+with tempfile.TemporaryDirectory(prefix="try-guard-") as d:   # 상태 파일도 여기에 둬서 실제 기록과 안 섞임
     fake = Path(d) / "fake.jsonl"
     old = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
     events = [

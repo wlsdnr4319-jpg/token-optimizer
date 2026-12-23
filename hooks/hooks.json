@@ -1,0 +1,28 @@
+{
+  "description": "캐시가 만료된 큰 세션을 막고 /clear 뒤 이어받기",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stale_cache_guard.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/stale_cache_guard.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "clear|startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff_restore.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/handoff_restore.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from parse import parse_session
+from parse import CLAUDE_DIR, parse_session
 from pricing import PRICES
 from timeline import build_timeline
 
@@ -76,11 +76,14 @@ def find_blocks(path):
         for line in f:
             if not line.strip() or (not blocks and BLOCK_MARK not in line):
                 continue   # 첫 차단 전 줄은 파싱하지 않음 (속도)
-            r = json.loads(line)
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
             if r.get("type") == "system" and str(r.get("content", "")).startswith(BLOCK_MARK):
                 m = re.search(r"\$([\d.]+)", r["content"])
                 blocks.append([float(m.group(1)) if m else 0.0, False])
-            elif r.get("type") == "assistant":
+            elif blocks and r.get("type") == "assistant":
                 blocks[-1][1] = True
     return blocks
 
@@ -97,8 +100,10 @@ def diagnose_all(root, since="", until="9999"):
 
 
 if __name__ == "__main__":
-    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".claude" / "projects"
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else CLAUDE_DIR / "projects"
     sessions, found, starts, used = diagnose_all(root)
+    if not starts:
+        sys.exit(f"분석할 대화 기록이 없음: {root}")
 
     print(f"세션 {len(sessions)}개 진단\n")
     print(f"{'낭비 패턴':28} {'횟수':>5} {'세션':>4} {'추정 비용':>10}")
